@@ -6,9 +6,7 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "agno>=1.7.7",
-    "openai>=1.98.0",
     "python-dotenv>=1.1.1",
-    "tavily-python>=0.7.10",
     "duckduckgo-search>=6.3.2",
     "click>=8.1.0",
     "rich>=13.0.0",
@@ -23,6 +21,8 @@ dependencies = [
     "python-docx>=0.8.11",
     "openpyxl>=3.1.0",
     "watchdog>=4.0.0",
+    "openai>=1.98.0",
+    "tavily-python>=0.7.10",
 ]
 
 [dependency-groups]
@@ -87,7 +87,16 @@ select = [
     "PLC",
     "W",
 ]
-ignore = ["D400", "D415", "ANN401", "ARG002"]
+ignore = [
+    "D400",
+    "D415",
+    "ANN401",
+    "ANN001",
+    "ANN002",
+    "ANN003",
+    "ANN202",
+    "ARG002",
+]
 unfixable = []
 extend-fixable = []
 

@@ -4,6 +4,7 @@ agnoフレームワークを利用してAzure OpenAIで動作する
 コーディングエージェントを提供します。
 """
 
+from collections.abc import AsyncGenerator
 from pathlib import Path
 from typing import Any
 
@@ -27,7 +28,17 @@ class CodingAgent:
         storage_provider: StorageProvider | None = None,
         working_directory: Path | None = None,
         session_id: str | None = None
-    ):
+    ) -> None:
+        """コーディングエージェントを初期化します.
+
+        Args:
+            model_provider: AIモデルプロバイダー。Noneの場合はDIコンテナから取得
+            search_provider: 検索プロバイダー。Noneの場合はDIコンテナから取得
+            storage_provider: ストレージプロバイダー。Noneの場合はDIコンテナから取得
+            working_directory: 作業ディレクトリ。Noneの場合は現在のディレクトリ
+            session_id: セッションID。Noneの場合は"default"
+
+        """
         self.container = get_container()
 
         # DIコンテナから依存関係を取得
@@ -57,7 +68,7 @@ class CodingAgent:
                 ],
                 tools=[
                     FileTools(
-                        base_dir=str(self.working_directory),
+                        base_dir=self.working_directory,
                         save_files=True,
                         read_files=True,
                         list_files=True
@@ -84,24 +95,46 @@ class CodingAgent:
         prompt: str,
         context: dict[str, Any] | None = None,
         stream: bool = False
-    ) -> str:
+    ) -> str | AsyncGenerator[str, None]:
         """コード生成"""
         if not self._agent:
             raise RuntimeError("Agent が初期化されていません")
+
+        # この時点でself._agentは確実に非Noneなので、型チェッカーのために明示的にアサート
+        agent = self._agent
 
         try:
             # プロンプトを強化
             enhanced_prompt = self._enhance_prompt(prompt, context)
 
             if stream:
-                response = ""
-                async for chunk in self._agent.run_stream(enhanced_prompt):
-                    response += chunk
-                    yield chunk
-                return response
+                # ストリーミングの場合はAsyncGeneratorを返す
+                async def stream_generator() -> AsyncGenerator[str, None]:
+                    # agnoのAgentにrun_streamがない場合は、通常のrunを使用してシミュレート
+                    if hasattr(agent, 'run_stream'):
+                        # run_streamがある場合は使用（ただし型エラーを避けるためtry-except）
+                        try:
+                            async for chunk in agent.run_stream(enhanced_prompt):  # type: ignore
+                                yield chunk
+                        except AttributeError:
+                            # run_streamが実際には存在しない場合
+                            run_response = agent.run(enhanced_prompt)
+                            content = run_response.content if run_response and hasattr(run_response, 'content') else str(run_response)
+                            if content:
+                                yield content
+                    else:
+                        # ストリーミングがサポートされていない場合は、一度に結果を返す
+                        run_response = agent.run(enhanced_prompt)
+                        content = run_response.content if run_response and hasattr(run_response, 'content') else str(run_response)
+                        if content:
+                            yield content
+                return stream_generator()
             else:
-                run_response = self._agent.run(enhanced_prompt)
-                return run_response.content
+                run_response = agent.run(enhanced_prompt)
+                if run_response and hasattr(run_response, 'content'):
+                    return run_response.content
+                else:
+                    return str(run_response) if run_response else ""
 
         except Exception as e:
             logger.error(f"コード生成エラー: {e}")
@@ -123,7 +156,7 @@ class CodingAgent:
         enhanced += prompt
         return enhanced
 
-    def print_response(self, prompt: str, **kwargs) -> None:
+    def print_response(self, prompt: str, **kwargs: Any) -> None:
         """レスポンスを画面に出力"""
         if not self._agent:
             raise RuntimeError("Agent が初期化されていません")
@@ -165,18 +198,24 @@ class CodingAgent:
 
         # ストレージから履歴を取得
         try:
-            # agnoのストレージシステムから履歴を取得
-            runs = self._agent.storage.get_all_runs(self.session_id)
+            # agnoのストレージシステムから履歴を取得 (適切なメソッドを使用)
+            if hasattr(self._agent.storage, 'get_runs'):
+                runs = self._agent.storage.get_runs(session_id=self.session_id)
+            else:
+                # 代替方法
+                return []
+            
             history = []
 
             for run in runs:
                 # メッセージを履歴形式に変換
-                for message in run.messages:
-                    history.append({
-                        "role": message.role,
-                        "content": message.content,
-                        "timestamp": run.created_at.isoformat() if run.created_at else ""
-                    })
+                if hasattr(run, 'messages'):
+                    for message in run.messages:
+                        history.append({
+                            "role": getattr(message, 'role', 'unknown'),
+                            "content": getattr(message, 'content', ''),
+                            "timestamp": run.created_at.isoformat() if hasattr(run, 'created_at') and run.created_at else ""
+                        })
 
             return history
 

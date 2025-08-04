@@ -17,29 +17,26 @@ from rich.progress import Progress, SpinnerColumn, TextColumn
 from rich.prompt import Prompt
 from rich.text import Text
 
+from coding_agent import __version__
 from coding_agent.core.agent import CodingAgent
 from coding_agent.core.di_container import configure_model_provider, configure_search_provider, configure_storage_provider
 from coding_agent.providers.model_provider import AzureOpenAIProvider, OpenAIProvider
 from coding_agent.providers.search_provider import DuckDuckGoProvider, TavilyProvider
 from coding_agent.providers.storage_provider import JSONStorageProvider, SQLiteStorageProvider
 
-app = typer.Typer(
-    name="coding-agent",
-    help="Azure OpenAI対応のコーディングエージェント",
-    add_completion=False
-)
+app = typer.Typer(name="coding-agent", help="Azure OpenAI対応のコーディングエージェント", add_completion=False)
 console = Console()
 
 
 class Config:
     """設定管理クラス"""
 
-    def __init__(self):
-        self.model_provider = "azure"  # azure, openai
-        self.search_provider = "duckduckgo"  # duckduckgo, tavily
+    def __init__(self) -> None:
+        self.model_provider = "openai"  # azure, openai
+        self.search_provider = "tavily"  # duckduckgo, tavily
         self.storage_provider = "sqlite"  # sqlite, json
         self.working_directory = Path.cwd()
-        self.session_id = None
+        self.session_id: str | None = None
         self.debug = False
 
     @classmethod
@@ -53,18 +50,14 @@ class Config:
         return config
 
 
-def setup_logging(debug: bool = False):
+def setup_logging(debug: bool = False) -> None:
     """ログ設定"""
     logger.remove()
     level = "DEBUG" if debug else "INFO"
-    logger.add(
-        sys.stderr,
-        level=level,
-        format="<green>{time:YYYY-MM-DD HH:mm:ss}</green> | <level>{level}</level> | {message}"
-    )
+    logger.add(sys.stderr, level=level, format="<green>{time:YYYY-MM-DD HH:mm:ss}</green> | <level>{level}</level> | {message}")
 
 
-def setup_providers(config: Config):
+def setup_providers(config: Config) -> None:
     """プロバイダーを設定"""
     # モデルプロバイダー設定
     if config.model_provider == "azure":
@@ -73,14 +66,10 @@ def setup_providers(config: Config):
             model_id=os.getenv("AZURE_MODEL_ID", "gpt-4o"),
             api_key=os.getenv("AZURE_OPENAI_API_KEY"),
             endpoint=os.getenv("AZURE_OPENAI_ENDPOINT"),
-            deployment=os.getenv("AZURE_DEPLOYMENT")
+            deployment=os.getenv("AZURE_DEPLOYMENT"),
         )
     elif config.model_provider == "openai":
-        configure_model_provider(
-            OpenAIProvider,
-            model_id=os.getenv("OPENAI_MODEL_ID", "gpt-4"),
-            api_key=os.getenv("OPENAI_API_KEY")
-        )
+        configure_model_provider(OpenAIProvider, model_id=os.getenv("OPENAI_MODEL_ID", "gpt-4"), api_key=os.getenv("OPENAI_API_KEY"))
     else:
         raise ValueError(f"Unknown model provider: {config.model_provider}")
 
@@ -88,10 +77,7 @@ def setup_providers(config: Config):
     if config.search_provider == "duckduckgo":
         configure_search_provider(DuckDuckGoProvider)
     elif config.search_provider == "tavily":
-        configure_search_provider(
-            TavilyProvider,
-            api_key=os.getenv("TAVILY_API_KEY")
-        )
+        configure_search_provider(TavilyProvider, api_key=os.getenv("TAVILY_API_KEY"))
     else:
         raise ValueError(f"Unknown search provider: {config.search_provider}")
 
@@ -106,7 +92,7 @@ def setup_providers(config: Config):
         raise ValueError(f"Unknown storage provider: {config.storage_provider}")
 
 
-def print_banner():
+def print_banner() -> None:
     """バナーを表示"""
     banner = Text()
     banner.append("🤖 ", style="blue")
@@ -123,8 +109,8 @@ def interactive(
     storage_provider: str = typer.Option("sqlite", help="ストレージプロバイダー (sqlite/json)"),
     working_dir: str = typer.Option(".", help="作業ディレクトリ"),
     session_id: str | None = typer.Option(None, help="セッションID"),
-    debug: bool = typer.Option(False, help="デバッグモード")
-):
+    debug: bool = typer.Option(False, help="デバッグモード"),
+) -> None:
     """インタラクティブモードで実行"""
     setup_logging(debug)
     print_banner()
@@ -147,10 +133,7 @@ def interactive(
 
     # エージェント作成
     try:
-        agent = CodingAgent(
-            working_directory=config.working_directory,
-            session_id=config.session_id
-        )
+        agent = CodingAgent(working_directory=config.working_directory, session_id=config.session_id)
 
         console.print("[green]✓[/green] エージェント初期化完了")
         console.print(f"[dim]セッション: {config.session_id}[/dim]")
@@ -226,8 +209,9 @@ def generate(
     framework: str | None = typer.Option(None, help="フレームワーク"),
     output_file: str | None = typer.Option(None, help="出力ファイル"),
     model_provider: str = typer.Option("azure", help="モデルプロバイダー"),
-    debug: bool = typer.Option(False, help="デバッグモード")
-):
+    working_dir: str = typer.Option(".", help="作業ディレクトリ"),
+    debug: bool = typer.Option(False, help="デバッグモード"),
+) -> None:
     """バッチモードでコード生成"""
     setup_logging(debug)
 
@@ -253,7 +237,11 @@ def generate(
             console.print(f"[dim]コンテキスト: {context}[/dim]")
         console.print()
 
-        response = asyncio.run(agent.generate_code(prompt, context))
+        # generate_codeはstr | AsyncGenerator[str, None]を返すため、streamは使わない
+        response_result = asyncio.run(agent.generate_code(prompt, context, stream=False))
+
+        # streamがFalseの場合は必ずstrが返される
+        response = str(response_result)
 
         if output_file:
             Path(output_file).write_text(response, encoding="utf-8")
@@ -266,7 +254,7 @@ def generate(
         raise typer.Exit(1)
 
 
-def show_help():
+def show_help() -> None:
     """ヘルプを表示"""
     help_text = """
 [bold blue]利用可能なコマンド:[/bold blue]
@@ -285,7 +273,7 @@ def show_help():
     console.print(Panel(help_text.strip(), title="ヘルプ", border_style="yellow"))
 
 
-def show_history(agent: CodingAgent):
+def show_history(agent: CodingAgent) -> None:
     """履歴を表示"""
     try:
         history = agent.get_session_history()
@@ -308,12 +296,11 @@ def show_history(agent: CodingAgent):
 
 
 @app.command()
-def version():
+def version() -> None:
     """バージョン情報を表示"""
-    from coding_agent import __version__
     console.print(f"Coding Agent v{__version__}")
 
 
-def main():
+def main() -> None:
     """メインエントリーポイント"""
     app()

@@ -45,7 +45,7 @@ class ConversationModel(Base):
     session_id = Column(String, nullable=False)
     role = Column(String, nullable=False)  # user, assistant, system
     content = Column(Text, nullable=False)
-    metadata = Column(Text, nullable=True)  # JSON形式
+    conversation_metadata = Column(Text, nullable=True)  # JSON形式
     timestamp = Column(DateTime, default=datetime.utcnow)
 
 
@@ -115,11 +115,7 @@ class StorageProvider(ABC):
         pass
 
     @abstractmethod
-    async def load_conversations(
-        self,
-        session_id: str,
-        limit: int = 100
-    ) -> list[ConversationEntry]:
+    async def load_conversations(self, session_id: str, limit: int = 100) -> list[ConversationEntry]:
         """会話履歴を読み込み"""
         pass
 
@@ -129,11 +125,7 @@ class StorageProvider(ABC):
         pass
 
     @abstractmethod
-    async def load_code_generations(
-        self,
-        session_id: str,
-        limit: int = 50
-    ) -> list[CodeGeneration]:
+    async def load_code_generations(self, session_id: str, limit: int = 50) -> list[CodeGeneration]:
         """コード生成履歴を読み込み"""
         pass
 
@@ -167,9 +159,7 @@ class SQLiteStorageProvider(StorageProvider):
         try:
             with self.SessionLocal() as db:
                 # 既存セッションをチェック
-                existing = db.query(SessionModel).filter(
-                    SessionModel.id == session_data.id
-                ).first()
+                existing = db.query(SessionModel).filter(SessionModel.id == session_data.id).first()
 
                 if existing:
                     # 更新
@@ -183,7 +173,7 @@ class SQLiteStorageProvider(StorageProvider):
                         user_id=session_data.user_id,
                         context=json.dumps(session_data.context),
                         created_at=session_data.created_at,
-                        updated_at=session_data.updated_at
+                        updated_at=session_data.updated_at,
                     )
                     db.add(new_session)
 
@@ -199,9 +189,7 @@ class SQLiteStorageProvider(StorageProvider):
         """セッションを読み込み"""
         try:
             with self.SessionLocal() as db:
-                session = db.query(SessionModel).filter(
-                    SessionModel.id == session_id
-                ).first()
+                session = db.query(SessionModel).filter(SessionModel.id == session_id).first()
 
                 if session:
                     return SessionData(
@@ -209,7 +197,7 @@ class SQLiteStorageProvider(StorageProvider):
                         user_id=session.user_id,
                         context=json.loads(session.context) if session.context else {},
                         created_at=session.created_at,
-                        updated_at=session.updated_at
+                        updated_at=session.updated_at,
                     )
                 return None
 
@@ -226,7 +214,7 @@ class SQLiteStorageProvider(StorageProvider):
                     role=conversation.role,
                     content=conversation.content,
                     metadata=json.dumps(conversation.metadata),
-                    timestamp=conversation.timestamp
+                    timestamp=conversation.timestamp,
                 )
                 db.add(new_conversation)
                 db.commit()
@@ -238,28 +226,26 @@ class SQLiteStorageProvider(StorageProvider):
             logger.error(f"Failed to save conversation: {e}")
             return False
 
-    async def load_conversations(
-        self,
-        session_id: str,
-        limit: int = 100
-    ) -> list[ConversationEntry]:
+    async def load_conversations(self, session_id: str, limit: int = 100) -> list[ConversationEntry]:
         """会話履歴を読み込み"""
         try:
             with self.SessionLocal() as db:
-                conversations = db.query(ConversationModel).filter(
-                    ConversationModel.session_id == session_id
-                ).order_by(ConversationModel.timestamp.desc()).limit(limit).all()
+                conversations = (
+                    db.query(ConversationModel)
+                    .filter(ConversationModel.session_id == session_id)
+                    .order_by(ConversationModel.timestamp.desc())
+                    .limit(limit)
+                    .all()
+                )
 
                 results = []
                 for conv in reversed(conversations):  # 時系列順に並び替え
                     metadata = json.loads(conv.metadata) if conv.metadata else {}
-                    results.append(ConversationEntry(
-                        session_id=conv.session_id,
-                        role=conv.role,
-                        content=conv.content,
-                        metadata=metadata,
-                        timestamp=conv.timestamp
-                    ))
+                    results.append(
+                        ConversationEntry(
+                            session_id=conv.session_id, role=conv.role, content=conv.content, metadata=metadata, timestamp=conv.timestamp
+                        )
+                    )
 
                 logger.debug(f"Loaded {len(results)} conversations for session: {session_id}")
                 return results
@@ -279,7 +265,7 @@ class SQLiteStorageProvider(StorageProvider):
                     language=code_gen.language,
                     framework=code_gen.framework,
                     file_path=code_gen.file_path,
-                    timestamp=code_gen.timestamp
+                    timestamp=code_gen.timestamp,
                 )
                 db.add(new_code_gen)
                 db.commit()
@@ -291,29 +277,31 @@ class SQLiteStorageProvider(StorageProvider):
             logger.error(f"Failed to save code generation: {e}")
             return False
 
-    async def load_code_generations(
-        self,
-        session_id: str,
-        limit: int = 50
-    ) -> list[CodeGeneration]:
+    async def load_code_generations(self, session_id: str, limit: int = 50) -> list[CodeGeneration]:
         """コード生成履歴を読み込み"""
         try:
             with self.SessionLocal() as db:
-                code_gens = db.query(CodeGenerationModel).filter(
-                    CodeGenerationModel.session_id == session_id
-                ).order_by(CodeGenerationModel.timestamp.desc()).limit(limit).all()
+                code_gens = (
+                    db.query(CodeGenerationModel)
+                    .filter(CodeGenerationModel.session_id == session_id)
+                    .order_by(CodeGenerationModel.timestamp.desc())
+                    .limit(limit)
+                    .all()
+                )
 
                 results = []
                 for cg in code_gens:
-                    results.append(CodeGeneration(
-                        session_id=cg.session_id,
-                        prompt=cg.prompt,
-                        generated_code=cg.generated_code,
-                        language=cg.language,
-                        framework=cg.framework,
-                        file_path=cg.file_path,
-                        timestamp=cg.timestamp
-                    ))
+                    results.append(
+                        CodeGeneration(
+                            session_id=cg.session_id,
+                            prompt=cg.prompt,
+                            generated_code=cg.generated_code,
+                            language=cg.language,
+                            framework=cg.framework,
+                            file_path=cg.file_path,
+                            timestamp=cg.timestamp,
+                        )
+                    )
 
                 logger.debug(f"Loaded {len(results)} code generations for session: {session_id}")
                 return results
@@ -322,18 +310,13 @@ class SQLiteStorageProvider(StorageProvider):
             logger.error(f"Failed to load code generations for session {session_id}: {e}")
             return []
 
-
     def get_storage(self, session_id: str, table_name: str = "sessions") -> Any:
         """Agno用のSQLiteストレージインスタンスを取得"""
         try:
             if SqliteStorage is None:
                 raise ImportError("agno library not found")
 
-            storage = SqliteStorage(
-                table_name=table_name,
-                db_file=str(self.db_path),
-                auto_upgrade_schema=True
-            )
+            storage = SqliteStorage(table_name=table_name, db_file=str(self.db_path), auto_upgrade_schema=True)
 
             logger.debug(f"Created Agno SQLite storage for session: {session_id}")
             return storage
@@ -361,7 +344,7 @@ class JSONStorageProvider(StorageProvider):
         # ファイルが存在しない場合は空のJSONを作成
         for file_path in [self.sessions_file, self.conversations_file, self.code_generations_file]:
             if not file_path.exists():
-                with file_path.open('w') as f:
+                with file_path.open("w") as f:
                     json.dump({} if file_path == self.sessions_file else [], f)
 
         logger.info(f"JSON storage initialized: {self.storage_dir}")
@@ -369,7 +352,7 @@ class JSONStorageProvider(StorageProvider):
     def _load_json(self, file_path: Path) -> Any:
         """JSONファイルを読み込み"""
         try:
-            with file_path.open(encoding='utf-8') as f:
+            with file_path.open(encoding="utf-8") as f:
                 return json.load(f)
         except Exception as e:
             logger.error(f"Failed to load JSON from {file_path}: {e}")
@@ -378,7 +361,7 @@ class JSONStorageProvider(StorageProvider):
     def _save_json(self, file_path: Path, data: Any) -> bool:
         """JSONファイルを保存"""
         try:
-            with file_path.open('w', encoding='utf-8') as f:
+            with file_path.open("w", encoding="utf-8") as f:
                 json.dump(data, f, ensure_ascii=False, indent=2, default=str)
             return True
         except Exception as e:
@@ -405,19 +388,12 @@ class JSONStorageProvider(StorageProvider):
         conversations.append(conversation.dict())
         return self._save_json(self.conversations_file, conversations)
 
-    async def load_conversations(
-        self,
-        session_id: str,
-        limit: int = 100
-    ) -> list[ConversationEntry]:
+    async def load_conversations(self, session_id: str, limit: int = 100) -> list[ConversationEntry]:
         """会話履歴を読み込み"""
         conversations = self._load_json(self.conversations_file)
 
         # セッションIDでフィルタリング
-        session_conversations = [
-            conv for conv in conversations
-            if conv.get("session_id") == session_id
-        ]
+        session_conversations = [conv for conv in conversations if conv.get("session_id") == session_id]
 
         # 最新順でソートしてリミット適用
         session_conversations.sort(key=lambda x: x.get("timestamp", ""), reverse=True)
@@ -434,26 +410,18 @@ class JSONStorageProvider(StorageProvider):
         code_generations.append(code_gen.dict())
         return self._save_json(self.code_generations_file, code_generations)
 
-    async def load_code_generations(
-        self,
-        session_id: str,
-        limit: int = 50
-    ) -> list[CodeGeneration]:
+    async def load_code_generations(self, session_id: str, limit: int = 50) -> list[CodeGeneration]:
         """コード生成履歴を読み込み"""
         code_generations = self._load_json(self.code_generations_file)
 
         # セッションIDでフィルタリング
-        session_code_gens = [
-            cg for cg in code_generations
-            if cg.get("session_id") == session_id
-        ]
+        session_code_gens = [cg for cg in code_generations if cg.get("session_id") == session_id]
 
         # 最新順でソートしてリミット適用
         session_code_gens.sort(key=lambda x: x.get("timestamp", ""), reverse=True)
         session_code_gens = session_code_gens[:limit]
 
         return [CodeGeneration(**cg) for cg in session_code_gens]
-
 
     def get_storage(self, session_id: str, table_name: str = "sessions") -> Any:
         """Agno用のJSONストレージインスタンス（代替実装）"""
@@ -467,11 +435,7 @@ class JSONStorageProvider(StorageProvider):
                 raise ImportError("agno library not found")
 
             temp_db_path = self.storage_dir / f"temp_{session_id}.db"
-            storage = SqliteStorage(
-                table_name=table_name,
-                db_file=str(temp_db_path),
-                auto_upgrade_schema=True
-            )
+            storage = SqliteStorage(table_name=table_name, db_file=str(temp_db_path), auto_upgrade_schema=True)
 
             logger.debug(f"Created fallback SQLite storage for session: {session_id}")
             return storage

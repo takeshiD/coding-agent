@@ -22,7 +22,17 @@ except ImportError:
 class PDFProcessor(DocumentProcessorInterface):
     """PDF処理プロセッサー"""
 
-    def __init__(self, chunk_size: int = 1000, overlap: int = 200):
+    def __init__(self, chunk_size: int = 1000, overlap: int = 200) -> None:
+        """PDFプロセッサーを初期化します.
+
+        Args:
+            chunk_size: テキストチャンクのサイズ（文字数）
+            overlap: チャンク間のオーバーラップ（文字数）
+
+        Raises:
+            ImportError: PyPDF2またはpypdfパッケージが見つからない場合
+
+        """
         self.chunk_size = chunk_size
         self.overlap = overlap
 
@@ -81,6 +91,8 @@ class PDFProcessor(DocumentProcessorInterface):
 
         try:
             # pypdfを試す
+            if PdfReader is None:
+                raise ImportError("PdfReader not available")
             reader = PdfReader(str(file_path))
             for page in reader.pages:
                 text_content += page.extract_text() + "\n"
@@ -90,6 +102,8 @@ class PDFProcessor(DocumentProcessorInterface):
 
             try:
                 # PyPDF2をフォールバックとして使用
+                if PyPDF2 is None:
+                    raise ImportError("PyPDF2 not available")
                 with open(file_path, 'rb') as file:
                     reader = PyPDF2.PdfReader(file)
                     for page in reader.pages:

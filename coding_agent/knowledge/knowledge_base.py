@@ -76,7 +76,14 @@ class KnowledgeBase:
         self,
         storage_dir: str = "knowledge_storage",
         embedding_model: Any | None = None
-    ):
+    ) -> None:
+        """知識ベースを初期化します.
+
+        Args:
+            storage_dir: 知識ベースの保存ディレクトリ
+            embedding_model: 埋め込みモデル。Noneの場合は埋め込み機能を無効化
+
+        """
         self.storage_dir = Path(storage_dir)
         self.storage_dir.mkdir(parents=True, exist_ok=True)
 
@@ -96,7 +103,7 @@ class KnowledgeBase:
         self,
         document_type: DocumentType,
         processor: DocumentProcessorInterface
-    ):
+    ) -> None:
         """ドキュメントプロセッサーを登録"""
         self.processors[document_type] = processor
         logger.info(f"Registered processor for {document_type.value}")
@@ -272,7 +279,7 @@ class KnowledgeBase:
         hash_input = f"{content[:100]}{source_path}".encode()
         return hashlib.md5(hash_input).hexdigest()
 
-    def _load_knowledge(self):
+    def _load_knowledge(self) -> None:
         """保存された知識を読み込み"""
         if self.entries_file.exists():
             try:
@@ -292,7 +299,7 @@ class KnowledgeBase:
             except Exception as e:
                 logger.error(f"Failed to load knowledge entries: {e}")
 
-    def _save_knowledge(self):
+    def _save_knowledge(self) -> None:
         """知識を保存"""
         try:
             entries_data = [entry.to_dict() for entry in self.entries.values()]

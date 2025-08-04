@@ -3,16 +3,12 @@
 PDF、コードベース、その他のドキュメントから知識を抽出し管理します。
 """
 
-from .code_processor import CodeProcessor
-from .document_processor import DocumentProcessorInterface
 from .knowledge_base import DocumentType, KnowledgeBase, KnowledgeEntry
 from .pdf_processor import PDFProcessor
 
 __all__ = [
     "KnowledgeBase",
-    "DocumentType",
+    "DocumentType", 
     "KnowledgeEntry",
-    "PDFProcessor",
-    "CodeProcessor",
-    "DocumentProcessorInterface"
+    "PDFProcessor"
 ]

@@ -9,7 +9,7 @@ from pathlib import Path
 
 from coding_agent import CodingAgent
 from coding_agent.core.di_container import configure_model_provider, configure_search_provider, configure_storage_provider
-from coding_agent.providers.model_provider import AzureOpenAIProvider
+from coding_agent.providers.model_provider import AzureOpenAIProvider, OpenAIProvider
 from coding_agent.providers.search_provider import DuckDuckGoProvider
 from coding_agent.providers.storage_provider import SQLiteStorageProvider
 
@@ -17,39 +17,45 @@ from coding_agent.providers.storage_provider import SQLiteStorageProvider
 async def main() -> None:
     """メイン実行関数"""
     # 環境変数チェック
-    if not os.getenv("AZURE_OPENAI_API_KEY"):
-        print("警告: AZURE_OPENAI_API_KEY が設定されていません")
-        print("Azure OpenAI の API キーを環境変数に設定してください")
-        return
-
-    if not os.getenv("AZURE_OPENAI_ENDPOINT"):
-        print("警告: AZURE_OPENAI_ENDPOINT が設定されていません")
-        print("Azure OpenAI のエンドポイントを環境変数に設定してください")
-        return
+    # if not os.getenv("AZURE_OPENAI_API_KEY"):
+    #     print("警告: AZURE_OPENAI_API_KEY が設定されていません")
+    #     print("Azure OpenAI の API キーを環境変数に設定してください")
+    #     return
+    #
+    # if not os.getenv("AZURE_OPENAI_ENDPOINT"):
+    #     print("警告: AZURE_OPENAI_ENDPOINT が設定されていません")
+    #     print("Azure OpenAI のエンドポイントを環境変数に設定してください")
+    #     return
 
     # プロバイダー設定
+    # configure_model_provider(
+    #     AzureOpenAIProvider,
+    #     model_id="gpt-4o",
+    #     api_key=os.getenv("AZURE_OPENAI_API_KEY"),
+    #     endpoint=os.getenv("AZURE_OPENAI_ENDPOINT"),
+    #     deployment=os.getenv("AZURE_DEPLOYMENT"),
+    # )
+    if not os.getenv("OPENAI_API_KEY"):
+        print("警告: OPENAI_API_KEY が設定されていません")
+        print("OpenAI の API キーを環境変数に設定してください")
+        return
+
     configure_model_provider(
-        AzureOpenAIProvider,
+        OpenAIProvider,
         model_id="gpt-4o",
-        api_key=os.getenv("AZURE_OPENAI_API_KEY"),
-        endpoint=os.getenv("AZURE_OPENAI_ENDPOINT"),
-        deployment=os.getenv("AZURE_DEPLOYMENT")
+        api_key=os.getenv("OPENAI_API_KEY"),
+        # endpoint=os.getenv("AZURE_OPENAI_ENDPOINT"),
+        # deployment=os.getenv("AZURE_DEPLOYMENT"),
     )
 
     configure_search_provider(DuckDuckGoProvider)
 
-    configure_storage_provider(
-        SQLiteStorageProvider,
-        db_path="example.db"
-    )
+    configure_storage_provider(SQLiteStorageProvider, db_path="example.db")
 
     # エージェント作成
-    agent = CodingAgent(
-        working_directory=Path("./output"),
-        session_id="example_session"
-    )
+    agent = CodingAgent(working_directory=Path("./output"), session_id="example_session")
 
-    print("🤖 Azure OpenAI コーディングエージェント - 使用例")
+    print("🤖 OpenAI コーディングエージェント - 使用例")
     print("=" * 50)
 
     # 例1: 基本的なコード生成
@@ -65,10 +71,7 @@ async def main() -> None:
     - 適切なエラーハンドリングとドキュメント付き
     """
 
-    result1 = await agent.generate_code(
-        prompt1,
-        context={"language": "python", "framework": None}
-    )
+    result1 = await agent.generate_code(prompt1, context={"language": "python", "framework": None})
     print(result1)
 
     # 例2: React コンポーネント生成
@@ -84,10 +87,7 @@ async def main() -> None:
     - 型安全性を重視
     """
 
-    result2 = await agent.generate_code(
-        prompt2,
-        context={"language": "typescript", "framework": "react"}
-    )
+    result2 = await agent.generate_code(prompt2, context={"language": "typescript", "framework": "react"})
     print(result2)
 
     # 例3: インタラクティブな使用
@@ -98,7 +98,7 @@ async def main() -> None:
     conversation = [
         "Pythonでファイル操作を行うクラスを作成してください",
         "そのクラスにJSON形式でデータを保存する機能を追加してください",
-        "エラーハンドリングを強化して、より安全にしてください"
+        "エラーハンドリングを強化して、より安全にしてください",
     ]
 
     for i, msg in enumerate(conversation, 1):

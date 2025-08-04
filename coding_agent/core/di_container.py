@@ -16,7 +16,11 @@ T = TypeVar('T')
 class DIContainer:
     """軽量な依存性注入コンテナ"""
 
-    def __init__(self):
+    def __init__(self) -> None:
+        """DIコンテナを初期化します.
+
+        サービス、ファクトリー、シングルトンの辞書を初期化します。
+        """
         self._services: dict[type[Any], Any] = {}
         self._factories: dict[type[Any], Callable[[], Any]] = {}
         self._singletons: dict[type[Any], Any] = {}
@@ -122,7 +126,7 @@ def injectable(cls: type[T]) -> type[T]:
     original_init = cls.__init__
 
     @wraps(original_init)
-    def new_init(self, *args, **kwargs):
+    def new_init(self, *args, **kwargs) -> None:
         # 元のinitを呼び出し
         original_init(self, *args, **kwargs)
 
